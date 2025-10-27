@@ -1,0 +1,16 @@
+{
+  "app": {
+    "name": "go-cli-scaffold",
+    "version": "dev",
+    "description": "A scaffolded Go CLI application"
+  },
+  "log": {
+    "level": "info",
+    "prefix": "go-cli-scaffold",
+    "format": "text"
+  },
+  "server": {
+    "host": "localhost",
+    "port": 8080
+  }
+}
