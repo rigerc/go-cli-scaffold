@@ -14,33 +14,39 @@ import (
 )
 
 type App struct {
-	cmd    *cli.Command
-	logger *logger.Logger
-	config *config.Config
+	cmd     *cli.Command
+	logger  *logger.Logger
+	config  *config.Config
 	version *version.Info
 }
 
 func NewApp() *App {
 	logger := logger.NewLogger()
-	config := config.NewConfig()
+	
+	// Initialize config with Koanf
+	cfg, err := config.NewConfig()
+	if err != nil {
+		logger.Fatal("Failed to load configuration", "error", err)
+	}
+	
 	versionInfo := version.NewInfo()
 
 	app := &App{
 		logger:  logger,
-		config:  config,
+		config:  cfg,
 		version: versionInfo,
 	}
 
 	cliApp := &cli.Command{
-		Name:    "go-cli-scaffold",
+		Name:    cfg.App.Name,
 		Version: versionInfo.Version,
 		Usage:   "A scaffolded Go CLI application",
 		Description: `This is a scaffolded Go CLI application built with urfave/cli v3
 and Charm libraries. It provides a solid foundation for building command-line
-applications with proper logging.`,
-		Flags: app.buildFlags(),
-		Before: app.before,
-		Action: app.action,
+applications with proper logging and configuration management.`,
+		Flags:   app.buildFlags(),
+		Before:  app.before,
+		Action:  app.action,
 		Commands: []*cli.Command{
 			cmd.NewHelloCommand(logger.Logger).Command(),
 			cmd.NewStatusCommand(logger.Logger, versionInfo.Version, versionInfo.Commit, versionInfo.BuildDate).Command(),
@@ -57,10 +63,6 @@ func (a *App) buildFlags() []cli.Flag {
 			Name:    "debug",
 			Aliases: []string{"d"},
 			Usage:   "enable debug logging output",
-			Action: func(ctx context.Context, cmd *cli.Command, v bool) error {
-				a.config.Debug = v
-				return nil
-			},
 		},
 		&cli.BoolFlag{
 			Name:  "version-info",
@@ -73,10 +75,33 @@ func (a *App) buildFlags() []cli.Flag {
 				return nil
 			},
 		},
+		&cli.BoolFlag{
+			Name:  "show-config",
+			Usage: "show current configuration and exit",
+		},
 	}
 }
 
 func (a *App) before(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+	// Load CLI flags into config
+	flagMap := map[string]interface{}{}
+	
+	if cmd.Bool("debug") {
+		flagMap["app.debug"] = true
+	}
+	
+	if len(flagMap) > 0 {
+		if err := a.config.LoadFromCLI(flagMap); err != nil {
+			return ctx, fmt.Errorf("failed to load CLI flags: %w", err)
+		}
+	}
+	
+	// Handle show-config flag
+	if cmd.Bool("show-config") {
+		a.config.Print(a.logger.Logger)
+		os.Exit(0)
+	}
+	
 	a.config.ConfigureLogger(a.logger.Logger)
 	a.logger.LogStartup(a.version.Version, a.version.Commit)
 	return ctx, nil
@@ -85,7 +110,8 @@ func (a *App) before(ctx context.Context, cmd *cli.Command) (context.Context, er
 func (a *App) action(ctx context.Context, cmd *cli.Command) error {
 	a.logger.LogHello()
 
-	fmt.Println("🎉 go-cli-scaffold is running!")
+	fmt.Printf("🎉 %s is running!\n", a.config.App.Name)
+	fmt.Printf("Environment: %s\n", a.config.App.Environment)
 	a.version.PrintSimple()
 
 	a.logger.LogSuccessfulStartup()
