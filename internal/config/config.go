@@ -7,8 +7,6 @@ import (
 
 	"github.com/charmbracelet/log"
 	"github.com/knadh/koanf/parsers/json"
-	"github.com/knadh/koanf/parsers/toml"
-	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/confmap"
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/v2"
@@ -70,42 +68,28 @@ func DefaultConfig() map[string]interface{} {
 // 3. Default values
 func NewConfig() (*Config, error) {
 	k := koanf.New(".")
-	
+
 	// Load default configuration
 	if err := k.Load(confmap.Provider(DefaultConfig(), "."), nil); err != nil {
 		return nil, fmt.Errorf("error loading default config: %w", err)
 	}
-	
+
 	// Load from config file if it exists
 	configFile := "config.json" // default config file name
-	
+
 	if _, err := os.Stat(configFile); err == nil {
-		var parser koanf.Parser
-		
-		// Determine parser based on file extension
-		switch {
-		case strings.HasSuffix(configFile, ".yaml") || strings.HasSuffix(configFile, ".yml"):
-			parser = yaml.Parser()
-		case strings.HasSuffix(configFile, ".json"):
-			parser = json.Parser()
-		case strings.HasSuffix(configFile, ".toml"):
-			parser = toml.Parser()
-		default:
-			parser = yaml.Parser() // default to YAML
-		}
-		
-		if err := k.Load(file.Provider(configFile), parser); err != nil {
+		if err := k.Load(file.Provider(configFile), json.Parser()); err != nil {
 			return nil, fmt.Errorf("error loading config file %s: %w", configFile, err)
 		}
 	}
-	
+
 	config := &Config{k: k}
-	
+
 	// Unmarshal into struct
 	if err := k.Unmarshal("", config); err != nil {
 		return nil, fmt.Errorf("error unmarshaling config: %w", err)
 	}
-	
+
 	return config, nil
 }
 
@@ -170,13 +154,17 @@ func (c *Config) GetInt(key string) int {
 
 // Print prints the current configuration (useful for debugging)
 func (c *Config) Print(logger *log.Logger) {
-	logger.Info("Current configuration",
-		"app.name", c.App.Name,
-		"app.environment", c.App.Environment,
-		"app.debug", c.App.Debug,
-		"logger.level", c.Logger.Level,
-		"logger.format", c.Logger.Format,
-		"features.enable_metrics", c.Features.EnableMetrics,
-		"features.enable_tracing", c.Features.EnableTracing,
-	)
+	// Get all configuration keys from Koanf
+	configKeys := c.k.Keys()
+
+	// Build key-value pairs for logging
+	args := make([]interface{}, 0, len(configKeys)*2+1)
+	args = append(args, "Current configuration")
+
+	for _, key := range configKeys {
+		value := c.k.Get(key)
+		args = append(args, key, value)
+	}
+
+	logger.Info(args[0].(string), args[1:]...)
 }

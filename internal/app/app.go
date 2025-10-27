@@ -50,6 +50,7 @@ applications with proper logging and configuration management.`,
 		Commands: []*cli.Command{
 			cmd.NewHelloCommand(logger.Logger).Command(),
 			cmd.NewStatusCommand(logger.Logger, versionInfo.Version, versionInfo.Commit, versionInfo.BuildDate).Command(),
+			cmd.NewInitCommand(logger.Logger).Command(),
 		},
 	}
 

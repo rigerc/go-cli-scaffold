@@ -1,0 +1,16 @@
+{
+  "app": {
+    "name": "go-cli-scaffold",
+    "environment": "development",
+    "debug": false
+  },
+  "logger": {
+    "level": "info",
+    "format": "text",
+    "prefix": "go-cli-scaffold"
+  },
+  "features": {
+    "enable_metrics": false,
+    "enable_tracing": false
+  }
+}
